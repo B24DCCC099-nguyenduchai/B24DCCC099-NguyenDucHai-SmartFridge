@@ -7,7 +7,11 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Fridge Chef Ai</string>
+	<string>SmartFridge</string>
+	<key>NSCameraUsageDescription</key>
+	<string>SmartFridge cần camera để chụp ảnh nguyên liệu.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>SmartFridge cần truy cập thư viện ảnh để chọn ảnh nguyên liệu.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

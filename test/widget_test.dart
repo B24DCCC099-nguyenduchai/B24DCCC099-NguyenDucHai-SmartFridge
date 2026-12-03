@@ -1,30 +1,174 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fridge_chef_ai/main.dart';
+import 'package:fridge_chef_ai/models.dart';
+import 'package:fridge_chef_ai/screens/login_screen.dart';
+import 'package:fridge_chef_ai/screens/registration_screen.dart';
+import 'package:fridge_chef_ai/screens/saved_recipes_screen.dart';
+import 'package:fridge_chef_ai/widgets/dashboard_tab.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('login screen validates email before sign-in', (tester) async {
+    await tester.pumpWidget(const SmartFridgeApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    expect(find.text('SmartFridge'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, 'not-an-email');
+    await tester.tap(find.widgetWithText(FilledButton, 'Đăng nhập'));
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Email chưa đúng định dạng.'), findsOneWidget);
+  });
+
+  testWidgets('registration screen is reachable from login', (tester) async {
+    await tester.pumpWidget(const SmartFridgeApp());
+    await tester.tap(find.text('Chưa có tài khoản? Đăng ký'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tạo tài khoản'), findsWidgets);
+    expect(find.text('Tên người dùng'), findsOneWidget);
+    expect(find.text('Xác nhận mật khẩu'), findsOneWidget);
+  });
+
+  testWidgets('incorrect credentials banner appears only after sign-in fails', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          onAuthenticated: (_) {},
+          signIn: (_, _) async => null,
+        ),
+      ),
+    );
+    expect(find.text('Email hoặc mật khẩu chưa chính xác.'), findsNothing);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email'),
+      'user@example.com',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Mật khẩu'),
+      'password123',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Đăng nhập'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Email hoặc mật khẩu chưa chính xác.'), findsOneWidget);
+  });
+
+  testWidgets('password confirmation error appears after invalid submit', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: RegistrationScreen()));
+    expect(find.text('Mật khẩu xác nhận chưa khớp.'), findsNothing);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Tên người dùng'),
+      'Minh',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email'),
+      'minh@example.com',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Mật khẩu (ít nhất 8 ký tự)'),
+      'password123',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Xác nhận mật khẩu'),
+      'password321',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Tạo tài khoản'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mật khẩu xác nhận chưa khớp.'), findsOneWidget);
+  });
+
+  testWidgets('dashboard displays the signed-in user and saved ingredients', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DashboardTab(
+            username: 'Minh',
+            ingredients: const [
+              Ingredient(id: 1, name: 'Cà chua', quantity: 3, unit: 'quả'),
+              Ingredient(id: 2, name: 'Trứng', quantity: 6, unit: 'quả'),
+            ],
+            onScan: () {},
+            onOpenIngredients: () {},
+            onOpenRecipes: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Xin chào, Minh 👋'), findsOneWidget);
+    expect(find.text('Cà chua · 3 quả'), findsOneWidget);
+    expect(find.text('Trứng · 6 quả'), findsOneWidget);
+    expect(find.text('8'), findsNothing);
+  });
+
+  testWidgets('saved recipe opens its ingredients and instructions', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SavedRecipesScreen(
+          userId: 7,
+          refreshToken: 0,
+          loadRecipes: (_) async => [_savedRecipe],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Trứng xào cà chua'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 quả trứng'), findsOneWidget);
+    expect(find.text('Đánh trứng rồi chiên cùng cà chua.'), findsOneWidget);
+  });
+
+  testWidgets('saved recipe deletion is scoped to the current user', (
+    tester,
+  ) async {
+    var recipes = [_savedRecipe];
+    var deletedRecipeId = -1;
+    var deletedForUserId = -1;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SavedRecipesScreen(
+          userId: 7,
+          refreshToken: 0,
+          loadRecipes: (_) async => List.of(recipes),
+          deleteRecipe: (recipeId, userId) async {
+            deletedRecipeId = recipeId;
+            deletedForUserId = userId;
+            recipes = [];
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Xóa công thức'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Xóa'));
+    await tester.pumpAndSettle();
+
+    expect(deletedRecipeId, 12);
+    expect(deletedForUserId, 7);
+    expect(find.text('Chưa có công thức nào được lưu.'), findsOneWidget);
   });
 }
+
+const _savedRecipe = SavedRecipe(
+  id: 12,
+  name: 'Trứng xào cà chua',
+  ingredients: ['2 quả trứng', '1 quả cà chua'],
+  instructions: ['Đánh trứng rồi chiên cùng cà chua.'],
+);
