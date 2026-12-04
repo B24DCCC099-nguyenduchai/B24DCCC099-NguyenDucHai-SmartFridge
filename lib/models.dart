@@ -45,6 +45,28 @@ class Ingredient {
   );
 }
 
+enum IngredientSaveOutcome { added, merged, updated }
+
+class DetectedIngredientSaveResult {
+  const DetectedIngredientSaveResult({
+    required this.addedCount,
+    required this.skippedCount,
+  });
+
+  final int addedCount;
+  final int skippedCount;
+
+  String get message {
+    if (addedCount == 0) {
+      return 'Các nguyên liệu này đã có sẵn, không thêm mục trùng.';
+    }
+    if (skippedCount == 0) {
+      return 'Đã thêm $addedCount nguyên liệu từ ảnh.';
+    }
+    return 'Đã thêm $addedCount nguyên liệu, bỏ qua $skippedCount mục đã có.';
+  }
+}
+
 class Recipe {
   const Recipe({
     required this.name,

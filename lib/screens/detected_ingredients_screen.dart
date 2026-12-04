@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../models.dart';
+
 class DetectedIngredientsScreen extends StatefulWidget {
   const DetectedIngredientsScreen({
     super.key,
@@ -12,7 +14,7 @@ class DetectedIngredientsScreen extends StatefulWidget {
 
   final Uint8List imageBytes;
   final List<String> ingredients;
-  final Future<void> Function(List<String>) onSave;
+  final Future<DetectedIngredientSaveResult> Function(List<String>) onSave;
 
   @override
   State<DetectedIngredientsScreen> createState() =>
@@ -40,8 +42,8 @@ class _DetectedIngredientsScreenState extends State<DetectedIngredientsScreen> {
     if (_ingredients.isEmpty) return;
     setState(() => _saving = true);
     try {
-      await widget.onSave(_ingredients);
-      if (mounted) Navigator.pop(context, true);
+      final result = await widget.onSave(_ingredients);
+      if (mounted) Navigator.pop(context, result);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

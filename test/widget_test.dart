@@ -5,6 +5,7 @@ import 'package:fridge_chef_ai/main.dart';
 import 'package:fridge_chef_ai/models.dart';
 import 'package:fridge_chef_ai/screens/login_screen.dart';
 import 'package:fridge_chef_ai/screens/registration_screen.dart';
+import 'package:fridge_chef_ai/screens/recipe_suggestions_screen.dart';
 import 'package:fridge_chef_ai/screens/saved_recipes_screen.dart';
 import 'package:fridge_chef_ai/widgets/dashboard_tab.dart';
 
@@ -147,6 +148,40 @@ void main() {
 
     expect(find.text('2 quả trứng'), findsOneWidget);
     expect(find.text('Đánh trứng rồi chiên cùng cà chua.'), findsOneWidget);
+  });
+
+  testWidgets('duplicate recipe save closes details and shows a notice', (
+    tester,
+  ) async {
+    var refreshCount = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RecipeSuggestions(
+            userId: 7,
+            ingredients: const [
+              Ingredient(id: 1, name: 'Trứng', quantity: 2, unit: 'quả'),
+            ],
+            onRecipeSaved: () => refreshCount++,
+            suggestRecipes: (_) async => [_savedRecipe.toRecipe()],
+            saveRecipe: (_, _) async => false,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Gợi ý món ăn'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, _savedRecipe.name));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Lưu công thức'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Lưu công thức'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(FilledButton, 'Lưu công thức'), findsNothing);
+    expect(find.text('Công thức này đã được lưu trước đó.'), findsOneWidget);
+    expect(refreshCount, 0);
   });
 
   testWidgets('saved recipe deletion is scoped to the current user', (

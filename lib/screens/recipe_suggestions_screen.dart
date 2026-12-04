@@ -12,11 +12,15 @@ class RecipeSuggestions extends StatefulWidget {
     required this.userId,
     required this.ingredients,
     required this.onRecipeSaved,
+    this.suggestRecipes,
+    this.saveRecipe,
   });
 
   final int userId;
   final List<Ingredient> ingredients;
   final VoidCallback onRecipeSaved;
+  final Future<List<Recipe>> Function(List<String>)? suggestRecipes;
+  final Future<bool> Function(int, Recipe)? saveRecipe;
 
   @override
   State<RecipeSuggestions> createState() => _RecipeSuggestionsState();
@@ -38,9 +42,11 @@ class _RecipeSuggestionsState extends State<RecipeSuggestions> {
       _error = null;
     });
     try {
-      final recipes = await _gemini.suggestRecipes(
-        widget.ingredients.map((item) => item.name).toList(),
-      );
+      final ingredientNames = widget.ingredients
+          .map((item) => item.name)
+          .toList();
+      final recipes = await (widget.suggestRecipes?.call(ingredientNames) ??
+          _gemini.suggestRecipes(ingredientNames));
       if (mounted) setState(() => _recipes = recipes);
     } catch (error) {
       if (mounted) {
@@ -56,6 +62,7 @@ class _RecipeSuggestionsState extends State<RecipeSuggestions> {
   }
 
   Future<void> _openRecipe(Recipe recipe) async {
+    final messenger = ScaffoldMessenger.of(context);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -65,7 +72,21 @@ class _RecipeSuggestionsState extends State<RecipeSuggestions> {
         recipe: recipe,
         onSave: () async {
           try {
-            await AppDatabase.instance.saveRecipe(widget.userId, recipe);
+            final saved =
+                await (widget.saveRecipe?.call(widget.userId, recipe) ??
+                    AppDatabase.instance.saveRecipe(widget.userId, recipe));
+            if (!saved) {
+              if (!context.mounted) return;
+              Navigator.pop(context);
+              if (mounted) {
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text('Công thức này đã được lưu trước đó.'),
+                  ),
+                );
+              }
+              return;
+            }
           } catch (error) {
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(

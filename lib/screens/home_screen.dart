@@ -90,7 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _saveIngredient(IngredientInput item, {int? id}) async {
     try {
-      await AppDatabase.instance.saveIngredient(
+      final outcome = await AppDatabase.instance.saveIngredient(
         id: id,
         userId: _user.id,
         name: item.name,
@@ -98,6 +98,14 @@ class _HomeScreenState extends State<HomeScreen> {
         unit: item.unit,
       );
       await _loadIngredients();
+      if (!mounted) return;
+      final message = switch (outcome) {
+        IngredientSaveOutcome.added => 'Đã thêm nguyên liệu.',
+        IngredientSaveOutcome.merged =>
+          'Nguyên liệu đã có; đã cộng dồn số lượng.',
+        IngredientSaveOutcome.updated => 'Đã cập nhật nguyên liệu.',
+      };
+      _showMessage(message);
     } catch (error) {
       if (mounted) _showMessage('Không thể lưu nguyên liệu: $error');
     }
@@ -189,25 +197,23 @@ class _HomeScreenState extends State<HomeScreen> {
         _showMessage('Không tìm thấy nguyên liệu rõ ràng trong ảnh.');
         return;
       }
-      final saved = await Navigator.of(context).push<bool>(
+      final saveResult = await Navigator.of(context)
+          .push<DetectedIngredientSaveResult>(
         MaterialPageRoute(
           builder: (_) => DetectedIngredientsScreen(
             imageBytes: bytes,
             ingredients: detected,
-            onSave: (names) async {
-              for (final name in names) {
-                await AppDatabase.instance.saveIngredient(
-                  userId: _user.id,
-                  name: name,
-                  quantity: 1,
-                  unit: 'phần',
-                );
-              }
-            },
+            onSave: (names) => AppDatabase.instance.saveDetectedIngredients(
+              userId: _user.id,
+              names: names,
+            ),
           ),
         ),
       );
-      if (saved == true) await _loadIngredients();
+      if (saveResult != null) {
+        await _loadIngredients();
+        if (mounted) _showMessage(saveResult.message);
+      }
     } on GeminiException catch (error) {
       if (mounted) _showMessage(error.message);
     } catch (error) {

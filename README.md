@@ -64,6 +64,8 @@ Không có key hoặc không có Internet thì đăng ký, đăng nhập và qu�
 - Mỗi thao tác nguyên liệu/công thức được giới hạn theo `user_id`. Mật khẩu lưu dưới dạng PBKDF2-HMAC-SHA256 có salt riêng.
 - Camera/thư viện ảnh dùng `image_picker`; Gemini nhận ảnh để đề xuất nguyên liệu. Người dùng có thể chỉnh danh sách trước khi lưu.
 - Có thể thêm, sửa, xóa nguyên liệu; gợi ý món ăn, xem/lưu công thức và mở danh sách công thức đã lưu để xem hoặc xóa.
+- Khi thêm thủ công, nguyên liệu cùng tên và đơn vị được cộng dồn số lượng; khi lưu kết quả AI, tên nguyên liệu đã có được bỏ qua. Chỉnh sửa một dòng hiện có không tự gộp dòng khác.
+- Công thức đã lưu không bị lặp nếu tên (không phân biệt hoa thường), danh sách nguyên liệu và các bước chế biến đều giống nhau.
 - Đây là ứng dụng học tập: API key truyền vào Flutter vẫn có thể bị trích xuất từ ứng dụng đã phân phối. Khi triển khai thực tế, hãy gọi Gemini qua backend và xác thực người dùng phía máy chủ.
 
 ## Cấu trúc mã nguồn
@@ -93,6 +95,7 @@ lib/
     ingredient_list.dart           Danh sách, thêm/sửa nguyên liệu
     recipe_details_sheet.dart      Giao diện chi tiết công thức dùng chung
 test/
+  app_database_test.dart          Kiểm thử lưu nguyên liệu/công thức và xử lý trùng
   gemini_service_test.dart         Kiểm thử Gemini bằng HTTP giả lập
   widget_test.dart                 Kiểm thử giao diện và luồng thao tác
 gemini.env.json.example            Mẫu cấu hình API key (chỉ chứa placeholder)

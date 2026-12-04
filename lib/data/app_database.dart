@@ -1,15 +1,18 @@
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../models.dart';
 
 class AppDatabase {
-  AppDatabase._();
+  AppDatabase._([this._database]);
+
+  @visibleForTesting
+  factory AppDatabase.forTesting(Database database) => AppDatabase._(database);
 
   static final AppDatabase instance = AppDatabase._();
   Database? _database;
@@ -19,7 +22,7 @@ class AppDatabase {
     final path = join(await getDatabasesPath(), 'smart_fridge.db');
     _database = await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -58,6 +61,9 @@ class AppDatabase {
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await db.execute('ALTER TABLE Users ADD COLUMN avatar BLOB');
+        }
+        if (oldVersion < 3) {
+          await normalizeDuplicateIngredients(db);
         }
       },
     );
@@ -178,7 +184,7 @@ class AppDatabase {
     return rows.map(Ingredient.fromMap).toList();
   }
 
-  Future<void> saveIngredient({
+  Future<IngredientSaveOutcome> saveIngredient({
     int? id,
     required int userId,
     required String name,
@@ -186,22 +192,101 @@ class AppDatabase {
     required String unit,
   }) async {
     final db = await database;
-    final values = {
-      'user_id': userId,
-      'name': name.trim(),
-      'quantity': quantity,
-      'unit': unit.trim(),
-    };
-    if (id == null) {
-      await db.insert('Ingredients', values);
-    } else {
-      await db.update(
+    final trimmedName = name.trim();
+    final trimmedUnit = unit.trim();
+    return db.transaction((txn) async {
+      if (id != null) {
+        await txn.update(
+          'Ingredients',
+          {
+            'user_id': userId,
+            'name': trimmedName,
+            'quantity': quantity,
+            'unit': trimmedUnit,
+          },
+          where: 'id = ? AND user_id = ?',
+          whereArgs: [id, userId],
+        );
+        return IngredientSaveOutcome.updated;
+      }
+
+      final rows = await txn.query(
         'Ingredients',
-        values,
-        where: 'id = ? AND user_id = ?',
-        whereArgs: [id, userId],
+        where: 'user_id = ?',
+        whereArgs: [userId],
       );
-    }
+      final normalizedName = _normalizeIngredientText(trimmedName);
+      final normalizedUnit = _normalizeIngredientText(trimmedUnit);
+      Map<String, Object?>? match;
+      for (final row in rows) {
+        if (_normalizeIngredientText(row['name']! as String) ==
+                normalizedName &&
+            _normalizeIngredientText(row['unit']! as String) ==
+                normalizedUnit) {
+          match = row;
+          break;
+        }
+      }
+
+      if (match != null) {
+        await txn.update(
+          'Ingredients',
+          {'quantity': (match['quantity']! as num).toDouble() + quantity},
+          where: 'id = ? AND user_id = ?',
+          whereArgs: [match['id'], userId],
+        );
+        return IngredientSaveOutcome.merged;
+      }
+
+      await txn.insert('Ingredients', {
+        'user_id': userId,
+        'name': trimmedName,
+        'quantity': quantity,
+        'unit': trimmedUnit,
+      });
+      return IngredientSaveOutcome.added;
+    });
+  }
+
+  Future<DetectedIngredientSaveResult> saveDetectedIngredients({
+    required int userId,
+    required List<String> names,
+  }) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'Ingredients',
+        where: 'user_id = ?',
+        whereArgs: [userId],
+      );
+      final existingNames = rows
+          .map((row) => _normalizeIngredientText(row['name']! as String))
+          .toSet();
+      var addedCount = 0;
+      var skippedCount = 0;
+
+      for (final rawName in names) {
+        final name = rawName.trim();
+        if (name.isEmpty) continue;
+        final normalizedName = _normalizeIngredientText(name);
+        if (!existingNames.add(normalizedName)) {
+          skippedCount++;
+          continue;
+        }
+        await txn.insert('Ingredients', {
+          'user_id': userId,
+          'name': name,
+          'quantity': 1,
+          'unit': 'phần',
+        });
+        addedCount++;
+      }
+
+      return DetectedIngredientSaveResult(
+        addedCount: addedCount,
+        skippedCount: skippedCount,
+      );
+    });
   }
 
   Future<void> deleteIngredient(int id, int userId) async {
@@ -213,13 +298,32 @@ class AppDatabase {
     );
   }
 
-  Future<void> saveRecipe(int userId, Recipe recipe) async {
+  Future<bool> saveRecipe(int userId, Recipe recipe) async {
     final db = await database;
-    await db.insert('Recipes', {
-      'user_id': userId,
-      'name': recipe.name,
-      'ingredients': jsonEncode(recipe.ingredients),
-      'instructions': jsonEncode(recipe.instructions),
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'Recipes',
+        where: 'user_id = ?',
+        whereArgs: [userId],
+      );
+      final encodedIngredients = jsonEncode(recipe.ingredients);
+      final encodedInstructions = jsonEncode(recipe.instructions);
+      final isDuplicate = rows.any(
+        (row) =>
+            _normalizeIngredientText(row['name']! as String) ==
+                _normalizeIngredientText(recipe.name) &&
+            row['ingredients'] == encodedIngredients &&
+            row['instructions'] == encodedInstructions,
+      );
+      if (isDuplicate) return false;
+
+      await txn.insert('Recipes', {
+        'user_id': userId,
+        'name': recipe.name,
+        'ingredients': encodedIngredients,
+        'instructions': encodedInstructions,
+      });
+      return true;
     });
   }
 
@@ -265,6 +369,42 @@ class AppDatabase {
     );
   }
 
+  @visibleForTesting
+  static Future<void> normalizeDuplicateIngredients(DatabaseExecutor db) async {
+    final rows = await db.query('Ingredients', orderBy: 'id ASC');
+    final groups = <String, List<Map<String, Object?>>>{};
+    for (final row in rows) {
+      final key = jsonEncode([
+        row['user_id'],
+        _normalizeIngredientText(row['name']! as String),
+        _normalizeIngredientText(row['unit']! as String),
+      ]);
+      groups.putIfAbsent(key, () => []).add(row);
+    }
+
+    for (final group in groups.values) {
+      if (group.length < 2) continue;
+      final total = group.fold<double>(
+        0,
+        (sum, row) => sum + (row['quantity']! as num).toDouble(),
+      );
+      final first = group.first;
+      await db.update(
+        'Ingredients',
+        {'quantity': total},
+        where: 'id = ?',
+        whereArgs: [first['id']],
+      );
+      for (final duplicate in group.skip(1)) {
+        await db.delete(
+          'Ingredients',
+          where: 'id = ?',
+          whereArgs: [duplicate['id']],
+        );
+      }
+    }
+  }
+
   String _newSalt() {
     final random = Random.secure();
     return List<int>.generate(
@@ -290,6 +430,7 @@ class AppDatabase {
         result[index] ^= u[index];
       }
     }
+
     return result.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
   }
 
@@ -302,3 +443,5 @@ class AppDatabase {
     return difference == 0;
   }
 }
+
+String _normalizeIngredientText(String value) => value.trim().toLowerCase();
