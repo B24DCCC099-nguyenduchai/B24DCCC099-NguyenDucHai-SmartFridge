@@ -1,6 +1,10 @@
 # SmartFridge
 
-Ứng dụng Flutter hỗ trợ quản lý nguyên liệu, nhận diện nguyên liệu từ ảnh bằng Gemini và gợi ý món ăn.
+## Giới thiệu
+
+SmartFridge là ứng dụng di động giúp bạn tận dụng những nguyên liệu đang có và tìm ý tưởng cho bữa ăn tiếp theo. Bạn có thể quản lý danh sách nguyên liệu, chụp hoặc chọn ảnh để Gemini nhận diện, chỉnh sửa kết quả, nhận gợi ý món ăn và xem hướng dẫn chế biến.
+
+Ứng dụng được xây dựng bằng Flutter cho mục đích học tập và demo. Tài khoản, nguyên liệu và công thức được lưu cục bộ trên thiết bị bằng SQLite; dữ liệu không đồng bộ giữa các thiết bị. Các tính năng AI cần kết nối Internet và API key Gemini do người dùng tự cấu hình.
 
 ## Hướng dẫn tải mã nguồn và chạy demo Android
 
