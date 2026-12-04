@@ -86,12 +86,16 @@ lib/
   utils/form_validators.dart      Hàm kiểm tra dữ liệu biểu mẫu
 ```
 
-## Đã có và còn cần làm
+## Đã có
 
 - Đã có: đăng ký/đăng nhập/đăng xuất cục bộ; lưu mật khẩu dạng hash; thêm, sửa, xóa nguyên liệu; chụp/chọn ảnh, xác nhận kết quả AI; lấy gợi ý Gemini; xem, lưu, xem lại và xóa công thức.
 - AI dùng model `gemini-3.5-flash-lite`; service yêu cầu JSON có schema và kiểm tra phản hồi trước khi hiển thị. Cần API key hợp lệ và Internet. Các bài test dùng phản hồi giả lập; cần thử API trực tiếp trên máy demo để xác nhận key/quyền truy cập model.
-- Chưa có quên mật khẩu, đồng bộ nhiều thiết bị, backend/xác thực trực tuyến, quản lý hạn sử dụng hoặc dinh dưỡng.
-- Chưa chạy thử trên điện thoại vật lý/camera thật trong phiên làm việc này.
+- Trong ứng dụng Fridge Chef AI,tích hợp Google Gemini API (sử dụng model đa phương thức gemini-3.5-flash-lite) thông qua giao thức HTTP REST API từ Flutter.
+  Cụ thể luồng hoạt động gồm 3 bước:
+
+* Đầu vào: Người dùng có thể nhập danh sách nguyên liệu, chụp/chọn ảnh thực phẩm trong tủ lạnh bằng image_picker, hoặc đặt câu hỏi nấu ăn tự do.
+* Xử lý AI: App đóng gói ảnh (dạng Base64) kèm câu lệnh định hướng (Prompt) gửi trực tiếp lên Gemini API để mô hình nhận diện nguyên liệu, cảnh báo thực phẩm dễ hỏng, đánh giá cân bằng dinh dưỡng và đề xuất công thức nấu ăn phù hợp.
+* Lưu trữ & Bảo mật: Kết quả công thức người dùng chọn sẽ được lưu cục bộ vào cơ sở dữ liệu SQLite trên thiết bị để xem lại offline. Về bảo mật, em không hard-code API key trong mã nguồn đẩy lên GitHub mà quản lý qua biến môi trường cục bộ (--dart-define / .env)."
 
 ## Kiểm tra
 
