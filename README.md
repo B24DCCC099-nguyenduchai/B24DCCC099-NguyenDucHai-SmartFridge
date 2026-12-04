@@ -67,23 +67,31 @@ Không có key hoặc không có Internet thì đăng ký, đăng nhập và qu�
 ```text
 lib/
   main.dart                       Khởi tạo ứng dụng, theme và trạng thái đăng nhập
-  models.dart                     Model UserAccount, Ingredient, Recipe
-  data/app_database.dart          SQLite, đăng ký/đăng nhập và truy vấn dữ liệu
-  services/gemini_service.dart    Gọi Gemini, phân tích phản hồi AI
+  models.dart                     Model tài khoản, thống kê, nguyên liệu và công thức
+  data/
+    app_database.dart             SQLite, tài khoản, hồ sơ, nguyên liệu và công thức
+  services/
+    gemini_service.dart           Gọi Gemini và phân tích phản hồi AI
   screens/
     login_screen.dart             Màn hình đăng nhập
-    registration_screen.dart      Màn hình đăng ký
+    registration_screen.dart      Màn hình đăng ký, hiện/ẩn mật khẩu
     home_screen.dart              Điều phối tab, chọn ảnh và thao tác nguyên liệu
+    account_screen.dart            Hồ sơ, thống kê, chỉnh sửa tên/avatar, đăng xuất
     detected_ingredients_screen.dart  Xác nhận/chỉnh sửa kết quả nhận diện
     recipe_suggestions_screen.dart    Gợi ý và lưu công thức
     saved_recipes_screen.dart         Danh sách, chi tiết và xóa công thức đã lưu
+  utils/
+    form_validators.dart           Kiểm tra dữ liệu biểu mẫu
   widgets/
-    dashboard_tab.dart            Nội dung trang chủ
-    ingredient_list.dart          Danh sách, thêm/sửa nguyên liệu
-    recipe_details_sheet.dart     Giao diện chi tiết công thức dùng chung
-    app_widgets.dart              Widget dùng chung và định dạng số lượng
-    auth_brand_header.dart        Logo/tiêu đề dùng ở màn hình xác thực
-  utils/form_validators.dart      Hàm kiểm tra dữ liệu biểu mẫu
+    app_widgets.dart               Widget dùng chung và định dạng số lượng
+    auth_brand_header.dart         Logo/tiêu đề dùng ở màn hình xác thực
+    dashboard_tab.dart             Nội dung trang chủ
+    ingredient_list.dart           Danh sách, thêm/sửa nguyên liệu
+    recipe_details_sheet.dart      Giao diện chi tiết công thức dùng chung
+test/
+  gemini_service_test.dart         Kiểm thử Gemini bằng HTTP giả lập
+  widget_test.dart                 Kiểm thử giao diện và luồng thao tác
+gemini.env.json.example            Mẫu cấu hình API key (chỉ chứa placeholder)
 ```
 
 ## Đã có
