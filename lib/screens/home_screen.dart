@@ -6,6 +6,7 @@ import '../models.dart';
 import '../services/gemini_service.dart';
 import '../widgets/dashboard_tab.dart';
 import '../widgets/ingredient_list.dart';
+import 'account_screen.dart';
 import 'detected_ingredients_screen.dart';
 import 'recipe_suggestions_screen.dart';
 import 'saved_recipes_screen.dart';
@@ -27,16 +28,35 @@ class _HomeScreenState extends State<HomeScreen> {
   int _tabIndex = 0;
   int _savedRecipesRefreshToken = 0;
   bool _loading = true;
+  late UserAccount _user;
 
   @override
   void initState() {
     super.initState();
+    _user = widget.user;
     _loadIngredients();
+  }
+
+  Future<void> _openAccount() async {
+    final updatedUser = await Navigator.of(context).push<UserAccount>(
+      MaterialPageRoute(
+        builder: (_) => AccountScreen(
+          user: _user,
+          onProfileUpdated: (updatedUser) {
+            if (mounted) setState(() => _user = updatedUser);
+          },
+          onSignOut: widget.onSignOut,
+        ),
+      ),
+    );
+    if (updatedUser != null && mounted) {
+      setState(() => _user = updatedUser);
+    }
   }
 
   Future<void> _loadIngredients() async {
     try {
-      final items = await AppDatabase.instance.getIngredients(widget.user.id);
+      final items = await AppDatabase.instance.getIngredients(_user.id);
       if (mounted) {
         setState(() {
           _ingredients = items;
@@ -72,7 +92,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       await AppDatabase.instance.saveIngredient(
         id: id,
-        userId: widget.user.id,
+        userId: _user.id,
         name: item.name,
         quantity: item.quantity,
         unit: item.unit,
@@ -103,10 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (shouldDelete != true) return;
     try {
-      await AppDatabase.instance.deleteIngredient(
-        ingredient.id,
-        widget.user.id,
-      );
+      await AppDatabase.instance.deleteIngredient(ingredient.id, _user.id);
       await _loadIngredients();
     } catch (error) {
       if (mounted) _showMessage('Không thể xóa nguyên liệu: $error');
@@ -180,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onSave: (names) async {
               for (final name in names) {
                 await AppDatabase.instance.saveIngredient(
-                  userId: widget.user.id,
+                  userId: _user.id,
                   name: name,
                   quantity: 1,
                   unit: 'phần',
@@ -226,6 +243,7 @@ class _HomeScreenState extends State<HomeScreen> {
           PopupMenuButton<String>(
             tooltip: 'Tài khoản',
             onSelected: (value) {
+              if (value == 'account') _openAccount();
               if (value == 'logout') widget.onSignOut();
             },
             itemBuilder: (_) => [
@@ -237,7 +255,29 @@ class _HomeScreenState extends State<HomeScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const PopupMenuItem(value: 'logout', child: Text('Đăng xuất')),
+              const PopupMenuItem(
+                value: 'account',
+                child: Row(
+                  children: [
+                    Icon(Icons.person_outline, size: 18),
+                    SizedBox(width: 8),
+                    Text('Tài khoản'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'logout',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout, size: 18, color: Color(0xFFB9473D)),
+                    SizedBox(width: 8),
+                    Text(
+                      'Đăng xuất',
+                      style: TextStyle(color: Color(0xFFB9473D)),
+                    ),
+                  ],
+                ),
+              ),
             ],
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -245,9 +285,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 radius: 17,
                 backgroundColor: const Color(0xFF20724D),
                 foregroundColor: Colors.white,
-                child: Text(
-                  widget.user.username.characters.first.toUpperCase(),
-                ),
+                foregroundImage: _user.avatarBytes == null
+                    ? null
+                    : MemoryImage(_user.avatarBytes!),
+                child: _user.avatarBytes == null
+                    ? Text(
+                        _user.username.trim().isEmpty
+                            ? '?'
+                            : _user.username
+                                  .trim()
+                                  .characters
+                                  .first
+                                  .toUpperCase(),
+                      )
+                    : null,
               ),
             ),
           ),
@@ -259,7 +310,7 @@ class _HomeScreenState extends State<HomeScreen> {
               index: _tabIndex,
               children: [
                 DashboardTab(
-                  username: widget.user.username,
+                  username: _user.username,
                   ingredients: _ingredients,
                   onScan: _chooseImage,
                   onOpenIngredients: () => setState(() => _tabIndex = 1),
@@ -272,14 +323,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   onDelete: _deleteIngredient,
                 ),
                 RecipeSuggestions(
-                  userId: widget.user.id,
+                  userId: _user.id,
                   ingredients: _ingredients,
                   onRecipeSaved: () {
                     setState(() => _savedRecipesRefreshToken++);
                   },
                 ),
                 SavedRecipesScreen(
-                  userId: widget.user.id,
+                  userId: _user.id,
                   refreshToken: _savedRecipesRefreshToken,
                 ),
               ],

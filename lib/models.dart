@@ -1,13 +1,27 @@
+import 'dart:typed_data';
+
 class UserAccount {
   const UserAccount({
     required this.id,
     required this.username,
     required this.email,
+    this.avatarBytes,
   });
 
   final int id;
   final String username;
   final String email;
+  final Uint8List? avatarBytes;
+}
+
+class UserStats {
+  const UserStats({
+    required this.ingredientCount,
+    required this.savedRecipeCount,
+  });
+
+  final int ingredientCount;
+  final int savedRecipeCount;
 }
 
 class Ingredient {

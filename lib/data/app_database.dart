@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart';
@@ -18,7 +19,7 @@ class AppDatabase {
     final path = join(await getDatabasesPath(), 'smart_fridge.db');
     _database = await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -29,7 +30,8 @@ class AppDatabase {
             username TEXT NOT NULL,
             email TEXT NOT NULL COLLATE NOCASE UNIQUE,
             password_hash TEXT NOT NULL,
-            password_salt TEXT NOT NULL
+            password_salt TEXT NOT NULL,
+            avatar BLOB
           )
         ''');
         await db.execute('''
@@ -52,6 +54,11 @@ class AppDatabase {
             FOREIGN KEY (user_id) REFERENCES Users(id) ON DELETE CASCADE
           )
         ''');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('ALTER TABLE Users ADD COLUMN avatar BLOB');
+        }
       },
     );
     return _database!;
@@ -105,10 +112,58 @@ class AppDatabase {
     )) {
       return null;
     }
-    return UserAccount(
-      id: row['id']! as int,
-      username: row['username']! as String,
-      email: row['email']! as String,
+    return _userFromRow(row);
+  }
+
+  Future<UserAccount> updateProfile({
+    required int userId,
+    required String username,
+    Uint8List? avatarBytes,
+  }) async {
+    final trimmedUsername = username.trim();
+    if (trimmedUsername.isEmpty) {
+      throw const FormatException('Vui lòng nhập tên hiển thị.');
+    }
+
+    final db = await database;
+    final values = <String, Object?>{'username': trimmedUsername};
+    if (avatarBytes != null) values['avatar'] = avatarBytes;
+    final updated = await db.update(
+      'Users',
+      values,
+      where: 'id = ?',
+      whereArgs: [userId],
+    );
+    if (updated != 1) {
+      throw StateError('Không tìm thấy tài khoản cần cập nhật.');
+    }
+    final rows = await db.query(
+      'Users',
+      where: 'id = ?',
+      whereArgs: [userId],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      throw StateError('Không thể tải lại thông tin tài khoản.');
+    }
+    return _userFromRow(rows.first);
+  }
+
+  Future<UserStats> getUserStats(int userId) async {
+    final db = await database;
+    final ingredients = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM Ingredients WHERE user_id = ?', [
+        userId,
+      ]),
+    );
+    final recipes = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM Recipes WHERE user_id = ?', [
+        userId,
+      ]),
+    );
+    return UserStats(
+      ingredientCount: ingredients ?? 0,
+      savedRecipeCount: recipes ?? 0,
     );
   }
 
@@ -197,6 +252,16 @@ class AppDatabase {
       'Recipes',
       where: 'id = ? AND user_id = ?',
       whereArgs: [recipeId, userId],
+    );
+  }
+
+  UserAccount _userFromRow(Map<String, Object?> row) {
+    final avatar = row['avatar'];
+    return UserAccount(
+      id: row['id']! as int,
+      username: row['username']! as String,
+      email: row['email']! as String,
+      avatarBytes: avatar is Uint8List ? avatar : null,
     );
   }
 

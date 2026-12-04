@@ -85,6 +85,23 @@ void main() {
     expect(find.text('Mật khẩu xác nhận chưa khớp.'), findsOneWidget);
   });
 
+  testWidgets('registration password fields can be shown and hidden', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: RegistrationScreen()));
+
+    expect(_isObscured(tester, 'Mật khẩu (ít nhất 8 ký tự)'), isTrue);
+    expect(_isObscured(tester, 'Xác nhận mật khẩu'), isTrue);
+
+    await tester.tap(find.byTooltip('Hiện mật khẩu'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Hiện mật khẩu xác nhận'));
+    await tester.pump();
+
+    expect(_isObscured(tester, 'Mật khẩu (ít nhất 8 ký tự)'), isFalse);
+    expect(_isObscured(tester, 'Xác nhận mật khẩu'), isFalse);
+  });
+
   testWidgets('dashboard displays the signed-in user and saved ingredients', (
     tester,
   ) async {
@@ -164,6 +181,15 @@ void main() {
     expect(deletedForUserId, 7);
     expect(find.text('Chưa có công thức nào được lưu.'), findsOneWidget);
   });
+}
+
+bool _isObscured(WidgetTester tester, String label) {
+  final field = find.widgetWithText(TextFormField, label);
+  return tester
+      .widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      )
+      .obscureText;
 }
 
 const _savedRecipe = SavedRecipe(

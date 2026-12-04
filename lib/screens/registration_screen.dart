@@ -18,6 +18,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _confirmation = TextEditingController();
   bool _busy = false;
   bool _submitted = false;
+  bool _showPassword = false;
+  bool _showConfirmation = false;
 
   @override
   void dispose() {
@@ -113,13 +115,25 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     const SizedBox(height: 14),
                     TextFormField(
                       controller: _password,
-                      obscureText: true,
+                      obscureText: !_showPassword,
                       onChanged: (_) {
                         if (_submitted) _formKey.currentState?.validate();
                       },
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Mật khẩu (ít nhất 8 ký tự)',
-                        prefixIcon: Icon(Icons.lock_outline),
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: IconButton(
+                          tooltip: _showPassword
+                              ? 'Ẩn mật khẩu'
+                              : 'Hiện mật khẩu',
+                          onPressed: () =>
+                              setState(() => _showPassword = !_showPassword),
+                          icon: Icon(
+                            _showPassword
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                          ),
+                        ),
                       ),
                       validator: (value) => value == null || value.length < 8
                           ? 'Mật khẩu cần ít nhất 8 ký tự.'
@@ -128,13 +142,26 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     const SizedBox(height: 14),
                     TextFormField(
                       controller: _confirmation,
-                      obscureText: true,
+                      obscureText: !_showConfirmation,
                       onChanged: (_) {
                         if (_submitted) _formKey.currentState?.validate();
                       },
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Xác nhận mật khẩu',
-                        prefixIcon: Icon(Icons.lock_reset),
+                        prefixIcon: const Icon(Icons.lock_reset),
+                        suffixIcon: IconButton(
+                          tooltip: _showConfirmation
+                              ? 'Ẩn mật khẩu xác nhận'
+                              : 'Hiện mật khẩu xác nhận',
+                          onPressed: () => setState(
+                            () => _showConfirmation = !_showConfirmation,
+                          ),
+                          icon: Icon(
+                            _showConfirmation
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                          ),
+                        ),
                       ),
                       validator: (value) {
                         if (!_submitted) return null;
